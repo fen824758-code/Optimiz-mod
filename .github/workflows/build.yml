@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack zip files (if any)
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do unzip -o "$z"; done
+
+      - name: Find project folder
+        id: p
+        run: |
+          f=$(find . -name build.gradle -not -path './.git/*' | head -n1)
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: Build
+        working-directory: ${{ steps.p.outputs.dir }}
+        run: gradle build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optipack-jar
+          path: |
+            ${{ steps.p.outputs.dir }}/build/libs/*.jar
+            !${{ steps.p.outputs.dir }}/build/libs/*-sources.jar
